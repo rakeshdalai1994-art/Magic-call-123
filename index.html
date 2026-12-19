@@ -2,961 +2,404 @@
 <html lang="hi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#000000" />
-  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Magic Call</title>
-  <!-- Tailwind CSS for responsive layout -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Roboto & Noto Sans Devanagari fonts for crisp Hindi & numeric typography -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Phone Call</title>
   <style>
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100dvh;
-      background-color: #000000;
-      color: #ffffff;
-      font-family: "Noto Sans Devanagari", "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      overflow: hidden;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: manipulation;
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #000; color: #fff;
+      font-family: "Roboto", "Noto Sans Devanagari", -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden; user-select: none;
     }
 
-    /* Realistic dark navy-black gradient for Android call screens */
-    .android-call-bg {
-      background: linear-gradient(180deg, #161d2b 0%, #0d121c 48%, #090c13 100%);
+    /* Pure black stealth standby screen */
+    #stealth {
+      position: fixed; inset: 0; background: #000; z-index: 30;
+      display: flex; align-items: flex-end; justify-content: flex-end; padding: 18px;
+    }
+    #gear-btn {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.04);
+      color: rgba(255,255,255,0.45); font-size: 16px; cursor: pointer;
     }
 
-    /* Subtle pulse animation for incoming Accept / Decline buttons */
-    @keyframes callPulse {
-      0%, 100% {
-        transform: scale(1);
-        box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.22);
-      }
-      50% {
-        transform: scale(1.06);
-        box-shadow: 0 0 0 14px rgba(255, 255, 255, 0);
-      }
+    /* Settings modal */
+    #settings-panel {
+      display: none; position: fixed; inset: 0; background: #0b0e14;
+      z-index: 40; padding: 24px 18px; overflow-y: auto;
+    }
+    #settings-panel.open { display: block; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; color: #9aa4b2; margin-bottom: 6px; }
+    .field input {
+      width: 100%; padding: 12px; border-radius: 10px;
+      border: 1px solid #283040; background: #141923; color: #fff; font-size: 15px;
+    }
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 1px solid #1c2230; font-size: 14px;
+    }
+    .toggle-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: #2563eb; }
+    .row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+    .btn {
+      flex: 1; min-width: 120px; padding: 13px; border-radius: 11px;
+      border: none; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-secondary { background: #232a36; color: #e5e7eb; }
+
+    /* Phone call background matching screenshot */
+    .phone-bg {
+      position: fixed; inset: 0;
+      background: linear-gradient(180deg, #161d2b 0%, #0d121c 45%, #090c13 100%);
+      display: none; flex-direction: column; justify-content: space-between;
+      align-items: center; padding: 84px 24px 44px;
+    }
+    .phone-bg.active { display: flex; }
+
+    .caller-header { text-align: center; z-index: 22; }
+    .caller-name { font-size: 38px; font-weight: 400; letter-spacing: 0.2px; line-height: 1.25; }
+    .call-sub { margin-top: 10px; font-size: 19px; color: #cbd5e1; letter-spacing: 0.6px; }
+
+    /* Incoming screen */
+    #incoming-screen { z-index: 10; }
+    .incoming-actions {
+      width: 100%; max-width: 320px; display: flex;
+      justify-content: space-between; align-items: center; margin-bottom: 18px; z-index: 22;
+    }
+    .round-btn {
+      width: 74px; height: 74px; border-radius: 50%; border: none;
+      color: #fff; font-size: 28px; display: flex; align-items: center;
+      justify-content: center; cursor: pointer;
+    }
+    .decline-btn { background: #e13b3b; transform: rotate(135deg); }
+    .accept-btn { background: #22b55b; }
+
+    /* Active call screen */
+    #active-screen { z-index: 15; }
+    .controls-grid {
+      width: 100%; max-width: 360px; display: grid;
+      grid-template-columns: repeat(3, 1fr); gap: 28px 18px; margin-top: 18px; z-index: 16;
+    }
+    .ctrl-item { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .ctrl-circle {
+      width: 72px; height: 72px; border-radius: 50%; border: none;
+      background: rgba(255, 255, 255, 0.11); color: #f1f5f9;
+      font-size: 24px; display: flex; align-items: center; justify-content: center;
+    }
+    .ctrl-label { font-size: 14px; color: #e2e8f0; }
+
+    /* Invisible / Visible 3x3 secret grid over active call */
+    #magic-grid {
+      position: fixed; inset: 0; z-index: 20;
+      display: none; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+    }
+    #magic-grid.active { display: grid; }
+    .grid-cell {
+      border: 1px dashed transparent;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px; font-weight: 700; color: transparent; cursor: pointer;
+    }
+    #magic-grid.visible .grid-cell {
+      border-color: rgba(56, 189, 248, 0.5);
+      background: rgba(15, 23, 42, 0.28);
+      color: rgba(255, 255, 255, 0.78);
     }
 
-    .pulse-ring {
-      animation: callPulse 1.5s infinite ease-in-out;
+    .end-wrap { z-index: 25; margin-top: 16px; }
+    .end-btn {
+      width: 74px; height: 74px; border-radius: 50%; border: none;
+      background: #e13b3b; color: #fff; font-size: 30px;
+      transform: rotate(135deg); cursor: pointer;
     }
 
-    /* Active (ON) state for circular in-call control buttons */
-    .ctrl-btn.toggled {
-      background-color: #f8fafc !important;
-      color: #0f172a !important;
-    }
-
-    /* Toggle switch styling inside Settings modal */
-    .toggle-checkbox:checked + .toggle-label {
-      background-color: #2563eb;
-    }
-    .toggle-checkbox:checked + .toggle-label .toggle-dot {
-      transform: translateX(100%);
+    #status-bar {
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      font-size: 12px; color: #94a3b8; z-index: 50; pointer-events: none;
+      white-space: nowrap;
     }
   </style>
 </head>
-<body class="bg-black text-white">
+<body>
+  <div id="status-bar"></div>
 
-  <!-- Non-intrusive temporary status toast -->
-  <div
-    id="status-toast"
-    class="fixed top-6 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-zinc-900/90 border border-white/10 text-zinc-200 text-xs font-medium tracking-wide pointer-events-none opacity-0 transition-opacity duration-300 whitespace-nowrap"
-  ></div>
-
-  <!-- 1. PURE BLACK STEALTH STANDBY OVERLAY -->
-  <div
-    id="stealth-overlay"
-    onclick="handleStealthTap()"
-    class="fixed inset-0 z-20 bg-black flex items-end justify-end p-5 cursor-pointer"
-  >
-    <!-- Subtle gear icon in the bottom-right corner -->
-    <button
-      id="gear-btn"
-      type="button"
-      onclick="openSettings(event)"
-      aria-label="Settings"
-      class="w-11 h-11 rounded-full flex items-center justify-center text-white/25 hover:text-white/60 active:scale-95 transition-all"
-    >
-      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-      </svg>
-    </button>
+  <!-- Pure black stealth screen -->
+  <div id="stealth" onclick="armFromTap()">
+    <button id="gear-btn" type="button" onclick="openSettings(event)" aria-label="Settings">⚙</button>
   </div>
 
-  <!-- 2. DARK SETTINGS MODAL -->
-  <div
-    id="settings-modal"
-    class="hidden fixed inset-0 z-30 bg-black/92 backdrop-blur-md flex items-center justify-center p-4"
-  >
-    <div class="w-full max-w-sm bg-[#0f131b] border border-slate-800 rounded-3xl p-6 shadow-2xl max-h-[92dvh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-5">
-        <h2 class="text-lg font-semibold tracking-tight text-white">Magic Call Settings</h2>
-        <button
-          type="button"
-          onclick="closeSettings()"
-          aria-label="Close settings"
-          class="text-slate-400 hover:text-white p-1.5 rounded-full hover:bg-slate-800/70 transition-colors"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Caller Name -->
-      <div class="mb-4">
-        <label for="input-name" class="block text-xs font-medium text-slate-400 mb-1.5">Caller Name</label>
-        <input
-          id="input-name"
-          type="text"
-          value="राहुल शर्मा"
-          placeholder="e.g., राहुल शर्मा"
-          class="w-full px-3.5 py-2.5 rounded-xl bg-[#161c28] border border-slate-700/80 text-white text-sm focus:outline-none focus:border-blue-500"
-        />
-      </div>
-
-      <!-- Subtitle / Number -->
-      <div class="mb-4">
-        <label for="input-sub" class="block text-xs font-medium text-slate-400 mb-1.5">Subtitle</label>
-        <input
-          id="input-sub"
-          type="text"
-          value="Mobile"
-          placeholder="e.g., Mobile, +91 98765 43210"
-          class="w-full px-3.5 py-2.5 rounded-xl bg-[#161c28] border border-slate-700/80 text-white text-sm focus:outline-none focus:border-blue-500"
-        />
-      </div>
-
-      <!-- Delay in seconds -->
-      <div class="mb-5">
-        <label for="input-delay" class="block text-xs font-medium text-slate-400 mb-1.5">Delay (seconds)</label>
-        <input
-          id="input-delay"
-          type="number"
-          min="1"
-          max="300"
-          value="5"
-          class="w-full px-3.5 py-2.5 rounded-xl bg-[#161c28] border border-slate-700/80 text-white text-sm focus:outline-none focus:border-blue-500 mb-2"
-        />
-        <div class="grid grid-cols-4 gap-2">
-          <button type="button" onclick="setDelayPreset(5)" class="py-1.5 rounded-lg bg-[#161c28] border border-slate-800 text-xs text-slate-300 hover:bg-slate-800 active:scale-95">5s</button>
-          <button type="button" onclick="setDelayPreset(10)" class="py-1.5 rounded-lg bg-[#161c28] border border-slate-800 text-xs text-slate-300 hover:bg-slate-800 active:scale-95">10s</button>
-          <button type="button" onclick="setDelayPreset(15)" class="py-1.5 rounded-lg bg-[#161c28] border border-slate-800 text-xs text-slate-300 hover:bg-slate-800 active:scale-95">15s</button>
-          <button type="button" onclick="setDelayPreset(30)" class="py-1.5 rounded-lg bg-[#161c28] border border-slate-800 text-xs text-slate-300 hover:bg-slate-800 active:scale-95">30s</button>
-        </div>
-      </div>
-
-      <!-- Optional Audio Folder/Prefix (relative to index.html) -->
-      <div class="mb-5">
-        <label for="input-audio-prefix" class="block text-xs font-medium text-slate-400 mb-1.5">Audio Folder / Prefix (Optional)</label>
-        <input
-          id="input-audio-prefix"
-          type="text"
-          value=""
-          placeholder="Leave empty for same folder (e.g., audio/)"
-          class="w-full px-3.5 py-2.5 rounded-xl bg-[#161c28] border border-slate-700/80 text-white text-sm focus:outline-none focus:border-blue-500"
-        />
-        <p class="text-[11px] text-slate-500 mt-1">Loads <span class="text-slate-400">intro.m4a</span> on Accept and <span class="text-slate-400">1.m4a, 2.m4a, 5.m4a...</span> on Keypad press.</p>
-      </div>
-
-      <!-- Sound & Vibration Toggles -->
-      <div class="space-y-3 mb-5">
-        <div class="flex items-center justify-between py-1">
-          <span class="text-sm text-slate-200">Ringtone Sound</span>
-          <div class="relative">
-            <input id="toggle-sound" type="checkbox" checked class="sr-only toggle-checkbox" />
-            <label for="toggle-sound" class="toggle-label block w-11 h-6 rounded-full bg-slate-700 cursor-pointer transition-colors duration-200 p-0.5">
-              <span class="toggle-dot block w-5 h-5 rounded-full bg-white shadow transform transition-transform duration-200"></span>
-            </label>
-          </div>
-        </div>
-
-        <div class="flex items-center justify-between py-1">
-          <span class="text-sm text-slate-200">Vibration</span>
-          <div class="relative">
-            <input id="toggle-vibrate" type="checkbox" checked class="sr-only toggle-checkbox" />
-            <label for="toggle-vibrate" class="toggle-label block w-11 h-6 rounded-full bg-slate-700 cursor-pointer transition-colors duration-200 p-0.5">
-              <span class="toggle-dot block w-5 h-5 rounded-full bg-white shadow transform transition-transform duration-200"></span>
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <!-- Utility Buttons: Test Ringtone, Test Intro Audio & Toggle Fullscreen -->
-      <div class="grid grid-cols-2 gap-2.5 mb-2.5">
-        <button
-          type="button"
-          onclick="testRingtone()"
-          class="py-2.5 px-3 rounded-xl bg-[#161c28] border border-slate-700/80 hover:bg-slate-800 text-xs font-medium text-blue-400 flex items-center justify-center gap-1.5 active:scale-95 transition-all"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-          </svg>
-          Test Ringtone
-        </button>
-
-        <button
-          type="button"
-          onclick="testIntroAudio()"
-          class="py-2.5 px-3 rounded-xl bg-[#161c28] border border-slate-700/80 hover:bg-slate-800 text-xs font-medium text-emerald-400 flex items-center justify-center gap-1.5 active:scale-95 transition-all"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          Test Intro Audio
-        </button>
-      </div>
-
-      <button
-        type="button"
-        onclick="toggleFullscreen()"
-        class="w-full py-2.5 px-3 mb-5 rounded-xl bg-[#161c28] border border-slate-700/80 hover:bg-slate-800 text-xs font-medium text-slate-200 flex items-center justify-center gap-1.5 active:scale-95 transition-all"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
-        </svg>
-        Toggle Fullscreen
-      </button>
-
-      <!-- Primary Action Buttons -->
-      <div class="flex gap-3">
-        <button
-          type="button"
-          onclick="closeSettings()"
-          class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-slate-200 transition-colors"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onclick="saveAndArm()"
-          class="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition-colors"
-        >
-          Save &amp; Arm
-        </button>
-      </div>
+  <!-- Settings panel -->
+  <div id="settings-panel">
+    <h2 style="margin:0 0 16px;">Magic Call Settings</h2>
+    <div class="field">
+      <label for="cfg-name">Caller Name</label>
+      <input id="cfg-name" type="text" value="राहुल शर्मा" />
+    </div>
+    <div class="field">
+      <label for="cfg-sub">Subtitle</label>
+      <input id="cfg-sub" type="text" value="Mobile" />
+    </div>
+    <div class="field">
+      <label for="cfg-delay">Delay (seconds)</label>
+      <input id="cfg-delay" type="number" min="1" max="120" value="5" />
+    </div>
+    <div class="field">
+      <label for="cfg-folder">Audio Folder / Prefix (khali chhoden agar same folder mein hai)</label>
+      <input id="cfg-folder" type="text" placeholder="e.g. audio/" value="" />
+    </div>
+    <div class="toggle-row">
+      <span>Show 1–9 Grid (Practice Mode)</span>
+      <input id="cfg-grid" type="checkbox" />
+    </div>
+    <div class="toggle-row">
+      <span>Ringtone & Vibration</span>
+      <input id="cfg-ring" type="checkbox" checked />
+    </div>
+    <div class="row">
+      <button class="btn btn-secondary" type="button" onclick="playIntro()">Test Intro</button>
+      <button class="btn btn-secondary" type="button" onclick="playClip('5')">Test 5.m4a</button>
+    </div>
+    <div class="row">
+      <button class="btn btn-secondary" type="button" onclick="closeSettings()">Cancel</button>
+      <button class="btn btn-primary" type="button" onclick="saveAndArm()">Save & Arm</button>
     </div>
   </div>
 
-  <!-- 3. REALISTIC INCOMING CALL SCREEN -->
-  <div
-    id="incoming-screen"
-    class="hidden fixed inset-0 z-10 android-call-bg flex-col justify-between items-center px-7 pt-20 pb-14"
-  >
-    <div class="flex flex-col items-center text-center mt-4">
-      <h1 id="inc-name" class="text-[38px] font-medium tracking-tight leading-snug text-white">राहुल शर्मा</h1>
-      <p id="inc-sub" class="text-lg text-slate-300 mt-2 tracking-wide">Mobile • Incoming call...</p>
+  <!-- Incoming call screen -->
+  <div id="incoming-screen" class="phone-bg">
+    <div class="caller-header">
+      <div class="caller-name" id="inc-name">राहुल शर्मा</div>
+      <div class="call-sub" id="inc-sub">Mobile • Incoming call</div>
     </div>
-
-    <div class="w-full max-w-[300px] flex items-center justify-between mb-6">
-      <!-- Decline Button -->
-      <div class="flex flex-col items-center gap-3">
-        <button
-          type="button"
-          onclick="endCall('Declined')"
-          aria-label="Decline Call"
-          class="pulse-ring w-[74px] h-[74px] rounded-full bg-[#e13b3b] hover:bg-red-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-red-900/40 transition-transform"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 rotate-[135deg]" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.07 21 3 13.93 3 5a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
-          </svg>
-        </button>
-        <span class="text-sm text-slate-300">Decline</span>
-      </div>
-
-      <!-- Accept Button -->
-      <div class="flex flex-col items-center gap-3">
-        <button
-          type="button"
-          onclick="acceptCall()"
-          aria-label="Accept Call"
-          class="pulse-ring w-[74px] h-[74px] rounded-full bg-[#22b55b] hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-emerald-900/40 transition-transform"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.07 21 3 13.93 3 5a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
-          </svg>
-        </button>
-        <span class="text-sm text-slate-300">Accept</span>
-      </div>
+    <div class="incoming-actions">
+      <button class="round-btn decline-btn" type="button" onclick="endCall('Declined')" aria-label="Decline">📞</button>
+      <button class="round-btn accept-btn" type="button" onclick="acceptCall()" aria-label="Accept">📞</button>
     </div>
   </div>
 
-  <!-- 4. REALISTIC ACTIVE CALL SCREEN (Android In-Call Layout) -->
-  <div
-    id="active-screen"
-    class="hidden fixed inset-0 z-15 android-call-bg flex-col justify-between items-center px-6 pt-20 pb-12"
-  >
-    <!-- Top Caller Name & Live Ticking Call Timer -->
-    <div class="flex flex-col items-center text-center mt-2">
-      <h1 id="act-name" class="text-[38px] font-medium tracking-tight leading-snug text-white">राहुल शर्मा</h1>
-      <p id="call-timer" class="text-[20px] font-normal text-slate-300 mt-1.5 tabular-nums tracking-wider">00:00</p>
+  <!-- Active call screen -->
+  <div id="active-screen" class="phone-bg">
+    <div class="caller-header">
+      <div class="caller-name" id="act-name">राहुल शर्मा</div>
+      <div class="call-sub" id="call-timer">00:00</div>
     </div>
 
-    <!-- 3x2 Grid of Circular Call Controls -->
-    <div id="controls-grid" class="w-full max-w-[340px] grid grid-cols-3 gap-x-5 gap-y-7 my-auto pt-10">
-      <!-- Mute -->
-      <div class="flex flex-col items-center gap-2.5">
-        <button
-          id="btn-mute"
-          type="button"
-          onclick="toggleControl(this, 'Mute')"
-          aria-label="Mute"
-          class="ctrl-btn w-[72px] h-[72px] rounded-full bg-white/[0.11] text-slate-100 flex items-center justify-center active:scale-95 transition-all"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-14 0M12 18v3m-3 0h6" />
-          </svg>
-        </button>
-        <span class="text-[13.5px] text-slate-200 tracking-wide">Mute</span>
-      </div>
-
-      <!-- Keypad -->
-      <div class="flex flex-col items-center gap-2.5">
-        <button
-          id="btn-keypad"
-          type="button"
-          onclick="toggleKeypad()"
-          aria-label="Keypad"
-          class="ctrl-btn w-[72px] h-[72px] rounded-full bg-white/[0.11] text-slate-100 flex items-center justify-center active:scale-95 transition-all"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">
-            <circle cx="6.5" cy="6.5" r="1.6" />
-            <circle cx="12" cy="6.5" r="1.6" />
-            <circle cx="17.5" cy="6.5" r="1.6" />
-            <circle cx="6.5" cy="12" r="1.6" />
-            <circle cx="12" cy="12" r="1.6" />
-            <circle cx="17.5" cy="12" r="1.6" />
-            <circle cx="6.5" cy="17.5" r="1.6" />
-            <circle cx="12" cy="17.5" r="1.6" />
-            <circle cx="17.5" cy="17.5" r="1.6" />
-          </svg>
-        </button>
-        <span class="text-[13.5px] text-slate-200 tracking-wide">Keypad</span>
-      </div>
-
-      <!-- Speaker -->
-      <div class="flex flex-col items-center gap-2.5">
-        <button
-          id="btn-speaker"
-          type="button"
-          onclick="toggleControl(this, 'Speaker')"
-          aria-label="Speaker"
-          class="ctrl-btn w-[72px] h-[72px] rounded-full bg-white/[0.11] text-slate-100 flex items-center justify-center active:scale-95 transition-all"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
-          </svg>
-        </button>
-        <span class="text-[13.5px] text-slate-200 tracking-wide">Speaker</span>
-      </div>
-
-      <!-- Add call -->
-      <div class="flex flex-col items-center gap-2.5">
-        <button
-          id="btn-add-call"
-          type="button"
-          onclick="toggleControl(this, 'Add call')"
-          aria-label="Add call"
-          class="ctrl-btn w-[72px] h-[72px] rounded-full bg-white/[0.11] text-slate-100 flex items-center justify-center active:scale-95 transition-all"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
-          </svg>
-        </button>
-        <span class="text-[13.5px] text-slate-200 tracking-wide">Add call</span>
-      </div>
-
-      <!-- Hold -->
-      <div class="flex flex-col items-center gap-2.5">
-        <button
-          id="btn-hold"
-          type="button"
-          onclick="toggleControl(this, 'Hold')"
-          aria-label="Hold"
-          class="ctrl-btn w-[72px] h-[72px] rounded-full bg-white/[0.11] text-slate-100 flex items-center justify-center active:scale-95 transition-all"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-            <rect x="7" y="5" width="3.5" height="14" rx="1" />
-            <rect x="13.5" y="5" width="3.5" height="14" rx="1" />
-          </svg>
-        </button>
-        <span class="text-[13.5px] text-slate-200 tracking-wide">Hold</span>
-      </div>
-
-      <!-- Contacts -->
-      <div class="flex flex-col items-center gap-2.5">
-        <button
-          id="btn-contacts"
-          type="button"
-          onclick="toggleControl(this, 'Contacts')"
-          aria-label="Contacts"
-          class="ctrl-btn w-[72px] h-[72px] rounded-full bg-white/[0.11] text-slate-100 flex items-center justify-center active:scale-95 transition-all"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 11a4 4 0 100-8 4 4 0 000 8z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 20a7 7 0 0114 0" />
-          </svg>
-        </button>
-        <span class="text-[13.5px] text-slate-200 tracking-wide">Contacts</span>
-      </div>
+    <div class="controls-grid">
+      <div class="ctrl-item"><button class="ctrl-circle" type="button">🎙</button><span class="ctrl-label">Mute</span></div>
+      <div class="ctrl-item"><button class="ctrl-circle" type="button">⠿</button><span class="ctrl-label">Keypad</span></div>
+      <div class="ctrl-item"><button class="ctrl-circle" type="button">🔊</button><span class="ctrl-label">Speaker</span></div>
+      <div class="ctrl-item"><button class="ctrl-circle" type="button">＋</button><span class="ctrl-label">Add call</span></div>
+      <div class="ctrl-item"><button class="ctrl-circle" type="button">❚❚</button><span class="ctrl-label">Hold</span></div>
+      <div class="ctrl-item"><button class="ctrl-circle" type="button">👤</button><span class="ctrl-label">Contacts</span></div>
     </div>
 
-    <!-- Authentic In-Call 1-9, *, 0, # Keypad Dialer Overlay -->
-    <div id="keypad-overlay" class="hidden w-full max-w-[300px] my-auto flex-col items-center pt-4">
-      <div
-        id="dtmf-display"
-        class="w-full h-10 mb-4 text-center text-2xl font-normal tracking-widest text-white overflow-hidden whitespace-nowrap"
-      ></div>
+    <!-- Invisible / Visible 3x3 secret touch grid -->
+    <div id="magic-grid" aria-hidden="true"></div>
 
-      <div class="w-full grid grid-cols-3 gap-x-6 gap-y-4">
-        <button type="button" onclick="pressDigit('1')" class="h-[64px] w-[64px] mx-auto rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.26] flex flex-col items-center justify-center transition-colors">
-          <span class="text-2xl font-normal leading-none">1</span>
-          <span class="text-[9px] text-slate-400 tracking-widest mt-0.5">&nbsp;</span>
-        </button>
-        <button type="button" onclick="pressDigit('2')" class="h-[64px] w-[64px] mx-auto rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.26] flex flex-col items-center justify-center transition-colors">
-          <span class="text-2xl font-normal leading-none">2</span>
-          <span class="text-[9px] text-slate-400 tracking-widest mt-0.5">ABC</span>
-        </button>
-        <button type="button" onclick="pressDigit('3')" class="h-[64px] w-[64px] mx-auto rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.26] flex flex-col items-center justify-center transition-colors">
-          <span class="text-2xl font-normal leading-none">3</span>
-          <span class="text-[9px] text-slate-400 tracking-widest mt-0.5">DEF</span>
-        </button>
-
-        <button type="button" onclick="pressDigit('4')" class="h-[64px] w-[64px] mx-auto rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.26] flex flex-col items-center justify-center transition-colors">
-          <span class="text-2xl font-normal leading-none">4</span>
-          <span class="text-[9px] text-slate-400 tracking-widest mt-0.5">GHI</span>
-        </button>
-        <button type="button" onclick="pressDigit('5')" class="h-[64px] w-[64px] mx-auto rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.26] flex flex-col items-center justify-center transition-colors">
-          <span class="text-2xl font-normal leading-none">5</span>
-          <span class="text-[9px] text-slate-400 tracking-widest mt-0.5">JKL</span>
-        </button>
-        <button type="button" onclick="pressDigit('6')" class="h-[64px] w-[64px] mx-auto rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.26] flex flex-col items-center justify-center transition-colors">
-          <span class="text-2xl font-normal leading-none">6</span>
-          <span class="text-[9px] text-slate-400 tracking-widest mt-0.5">MNO</span>
-        </button>
-
-        <button type="button" onclick="pressDigit('7')" class="h-[64px] w-[64px] mx-auto rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.26] flex flex-col items-center justify-center transition-colors">
-          <span class="text-2xl font-normal leading-none">7</span>
-          <span class="text-[9px] text-slate-400 tracking-widest mt-0.5">PQRS</span>
-        </button>
-        <button type="button" onclick="pressDigit('8')" class="h-[64px] w-[64px] mx-auto rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.26] flex flex-col items-center justify-center transition-colors">
-          <span class="text-2xl font-normal leading-none">8</span>
-          <span class="text-[9px] text-slate-400 tracking-widest mt-0.5">TUV</span>
-        </button>
-        <button type="button" onclick="pressDigit('9')" class="h-[64px] w-[64px] mx-auto rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.26] flex flex-col items-center justify-center transition-colors">
-          <span class="text-2xl font-normal leading-none">9</span>
-          <span class="text-[9px] text-slate-400 tracking-widest mt-0.5">WXYZ</span>
-        </button>
-
-        <button type="button" onclick="pressDigit('*')" class="h-[64px] w-[64px] mx-auto rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.26] flex flex-col items-center justify-center transition-colors">
-          <span class="text-2xl font-normal leading-none">*</span>
-        </button>
-        <button type="button" onclick="pressDigit('0')" class="h-[64px] w-[64px] mx-auto rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.26] flex flex-col items-center justify-center transition-colors">
-          <span class="text-2xl font-normal leading-none">0</span>
-          <span class="text-[9px] text-slate-400 mt-0.5">+</span>
-        </button>
-        <button type="button" onclick="pressDigit('#')" class="h-[64px] w-[64px] mx-auto rounded-full bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.26] flex flex-col items-center justify-center transition-colors">
-          <span class="text-2xl font-normal leading-none">#</span>
-        </button>
-      </div>
-
-      <button
-        type="button"
-        onclick="hideKeypad()"
-        class="mt-5 px-5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-xs font-medium text-slate-300 tracking-wide transition-colors"
-      >
-        Hide
-      </button>
-    </div>
-
-    <!-- Bottom Red End Call Button -->
-    <div class="pt-6 mb-2">
-      <button
-        type="button"
-        onclick="endCall('Call ended')"
-        aria-label="End Call"
-        class="w-[74px] h-[74px] rounded-full bg-[#e13b3b] hover:bg-red-500 active:scale-95 text-white flex items-center justify-center shadow-xl shadow-red-950/60 transition-transform"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 rotate-[135deg]" fill="currentColor" viewBox="0 0 24 24">
-          <path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.07 21 3 13.93 3 5a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
-        </svg>
-      </button>
+    <div class="end-wrap">
+      <button class="end-btn" type="button" onclick="endCall('Call ended')" aria-label="End call">📞</button>
     </div>
   </div>
 
   <script>
-    // Central application state
-    const state = {
-      name: 'राहुल शर्मा',
-      sub: 'Mobile',
-      delay: 5,
-      audioPrefix: '',
-      soundEnabled: true,
-      vibrateEnabled: true,
-      armed: false,
-      timerId: null,
-      ringIntervalId: null,
-      durationIntervalId: null,
-      elapsedSeconds: 0,
-      audioCtx: null,
-      wakeLock: null,
-      currentClip: null,
-      typedDigits: ''
-    };
+    const cfg = { name: 'राहुल शर्मा', sub: 'Mobile', delay: 5, folder: '', showGrid: false, ring: true };
+    let timerId = null, ringTimer = null, durationTimer = null, elapsed = 0;
+    let audioCtx = null, wakeLock = null, armed = false;
+    const player = new Audio();
+    player.preload = 'auto';
 
-    const stealthOverlay = document.getElementById('stealth-overlay');
-    const settingsModal = document.getElementById('settings-modal');
-    const incomingScreen = document.getElementById('incoming-screen');
-    const activeScreen = document.getElementById('active-screen');
-    const controlsGrid = document.getElementById('controls-grid');
-    const keypadOverlay = document.getElementById('keypad-overlay');
-    const dtmfDisplay = document.getElementById('dtmf-display');
-    const statusToast = document.getElementById('status-toast');
-
-    // Dual-tone multi-frequency (DTMF) pairs for authentic keypad beeps
-    const DTMF_FREQS = {
-      '1': [697, 1209], '2': [697, 1336], '3': [697, 1477],
-      '4': [770, 1209], '5': [770, 1336], '6': [770, 1477],
-      '7': [852, 1209], '8': [852, 1336], '9': [852, 1477],
-      '*': [941, 1209], '0': [941, 1336], '#': [941, 1477]
-    };
-
-    let toastTimeoutId = null;
-
-    // Resolve audio filename relative to index.html using optional prefix
-    function getAudioPath(filename) {
-      const prefix = (state.audioPrefix || '').trim();
-      if (!prefix) return filename;
-      return prefix.endsWith('/') ? `${prefix}${filename}` : `${prefix}/${filename}`;
+    // Build 1-9 secret touch grid
+    const gridEl = document.getElementById('magic-grid');
+    for (let n = 1; n <= 9; n++) {
+      const cell = document.createElement('div');
+      cell.className = 'grid-cell';
+      cell.textContent = String(n);
+      cell.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playClip(String(n));
+      });
+      gridEl.appendChild(cell);
     }
 
-    // Stop any currently playing M4A clip
-    function stopCurrentClip() {
-      if (state.currentClip) {
-        try {
-          state.currentClip.pause();
-          state.currentClip.currentTime = 0;
-        } catch (err) {}
-        state.currentClip = null;
-      }
+    function setStatus(msg) {
+      const el = document.getElementById('status-bar');
+      el.textContent = msg;
+      clearTimeout(setStatus._t);
+      setStatus._t = setTimeout(() => { el.textContent = ''; }, 2200);
     }
 
-    // Play a pre-defined M4A clip (e.g., 'intro.m4a', '1.m4a', '5.m4a')
-    function playM4aClip(filename, showMissingOnly = true) {
-      stopCurrentClip();
-      const src = getAudioPath(filename);
-      try {
-        const audio = new Audio(src);
-        audio.preload = 'auto';
-        state.currentClip = audio;
-
-        audio.addEventListener('error', () => {
-          showToast(`Audio not found: ${src}`);
-        }, { once: true });
-
-        const playPromise = audio.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch((err) => {
-            showToast(`Could not play ${src}`);
-          });
-        }
-
-        if (!showMissingOnly) {
-          showToast(`Playing ${src}`);
-        }
-      } catch (err) {
-        showToast(`Error loading ${src}`);
-      }
-    }
-
-    // Play a subtle authentic DTMF beep for a pressed keypad digit
-    function playDtmfBeep(digit) {
-      const freqs = DTMF_FREQS[digit];
-      if (!freqs || !state.audioCtx) return;
-      try {
-        if (state.audioCtx.state === 'suspended') {
-          state.audioCtx.resume().catch(() => {});
-        }
-        const now = state.audioCtx.currentTime;
-        const osc1 = state.audioCtx.createOscillator();
-        const osc2 = state.audioCtx.createOscillator();
-        const gain = state.audioCtx.createGain();
-
-        osc1.type = 'sine';
-        osc2.type = 'sine';
-        osc1.frequency.setValueAtTime(freqs[0], now);
-        osc2.frequency.setValueAtTime(freqs[1], now);
-
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(0.14, now + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-
-        osc1.connect(gain);
-        osc2.connect(gain);
-        gain.connect(state.audioCtx.destination);
-
-        osc1.start(now);
-        osc2.start(now);
-        osc1.stop(now + 0.13);
-        osc2.stop(now + 0.13);
-      } catch (err) {}
-    }
-
-    // Show a brief, unobtrusive toast notification
-    function showToast(message) {
-      statusToast.textContent = message;
-      statusToast.classList.remove('opacity-0');
-      statusToast.classList.add('opacity-100');
-      clearTimeout(toastTimeoutId);
-      toastTimeoutId = setTimeout(() => {
-        statusToast.classList.remove('opacity-100');
-        statusToast.classList.add('opacity-0');
-      }, 1700);
-    }
-
-    // Unlock/resume Web Audio API on user gesture
-    function unlockAudio() {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        if (!state.audioCtx) {
-          state.audioCtx = new AudioCtx();
-        }
-        if (state.audioCtx.state === 'suspended') {
-          state.audioCtx.resume().catch(() => {});
-        }
-      } catch (err) {
-        // Ignore if AudioContext is unavailable
-      }
-    }
-
-    // Request Fullscreen mode silently
-    function enterFullscreen() {
-      try {
-        const el = document.documentElement;
-        if (!document.fullscreenElement && el.requestFullscreen) {
-          el.requestFullscreen().catch(() => {});
-        } else if (!document.webkitFullscreenElement && el.webkitRequestFullscreen) {
-          el.webkitRequestFullscreen();
-        }
-      } catch (err) {
-        // Ignore fullscreen errors on unsupported devices
-      }
-    }
-
-    // Toggle Fullscreen mode from Settings button
-    function toggleFullscreen() {
-      try {
-        if (document.fullscreenElement) {
-          document.exitFullscreen().catch(() => {});
-          showToast('Exited fullscreen');
-        } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
-          document.webkitExitFullscreen();
-          showToast('Exited fullscreen');
-        } else {
-          enterFullscreen();
-          showToast('Fullscreen enabled');
-        }
-      } catch (err) {
-        showToast('Fullscreen unavailable');
-      }
-    }
-
-    // Keep the screen awake while waiting in pure black stealth mode
-    async function requestWakeLock() {
-      try {
-        if ('wakeLock' in navigator && !state.wakeLock) {
-          state.wakeLock = await navigator.wakeLock.request('screen');
-          state.wakeLock.addEventListener('release', () => {
-            state.wakeLock = null;
-          });
-        }
-      } catch (err) {
-        // Wake lock may be unavailable in low-battery or sandbox modes
-      }
-    }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && state.armed) {
-        requestWakeLock();
-      }
-    });
-
-    // Open Settings modal from the subtle bottom-right gear icon
-    function openSettings(event) {
-      event.stopPropagation();
-      unlockAudio();
-      document.getElementById('input-name').value = state.name;
-      document.getElementById('input-sub').value = state.sub;
-      document.getElementById('input-delay').value = state.delay;
-      document.getElementById('input-audio-prefix').value = state.audioPrefix;
-      document.getElementById('toggle-sound').checked = state.soundEnabled;
-      document.getElementById('toggle-vibrate').checked = state.vibrateEnabled;
-      settingsModal.classList.remove('hidden');
+    function openSettings(e) {
+      e.stopPropagation();
+      document.getElementById('cfg-name').value = cfg.name;
+      document.getElementById('cfg-sub').value = cfg.sub;
+      document.getElementById('cfg-delay').value = cfg.delay;
+      document.getElementById('cfg-folder').value = cfg.folder;
+      document.getElementById('cfg-grid').checked = cfg.showGrid;
+      document.getElementById('cfg-ring').checked = cfg.ring;
+      document.getElementById('settings-panel').classList.add('open');
     }
 
     function closeSettings() {
-      settingsModal.classList.add('hidden');
+      document.getElementById('settings-panel').classList.remove('open');
     }
 
-    function setDelayPreset(seconds) {
-      document.getElementById('input-delay').value = seconds;
-    }
-
-    // Play a loud, clear synthesized dual-tone ringtone burst (gain ~0.6)
-    function playRingBurst(forceSound = false) {
-      if ((!state.soundEnabled && !forceSound) || !state.audioCtx) return;
-      try {
-        if (state.audioCtx.state === 'suspended') {
-          state.audioCtx.resume().catch(() => {});
-        }
-        const now = state.audioCtx.currentTime;
-        const burstOffsets = [0, 0.26];
-
-        burstOffsets.forEach((offset) => {
-          const osc1 = state.audioCtx.createOscillator();
-          const osc2 = state.audioCtx.createOscillator();
-          const gain = state.audioCtx.createGain();
-
-          osc1.type = 'triangle';
-          osc2.type = 'sine';
-          osc1.frequency.setValueAtTime(880, now + offset);
-          osc2.frequency.setValueAtTime(1174.66, now + offset);
-
-          gain.gain.setValueAtTime(0.0001, now + offset);
-          gain.gain.exponentialRampToValueAtTime(0.6, now + offset + 0.025);
-          gain.gain.setValueAtTime(0.55, now + offset + 0.16);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.23);
-
-          osc1.connect(gain);
-          osc2.connect(gain);
-          gain.connect(state.audioCtx.destination);
-
-          osc1.start(now + offset);
-          osc2.start(now + offset);
-          osc1.stop(now + offset + 0.24);
-          osc2.stop(now + offset + 0.24);
-        });
-      } catch (err) {
-        // Ignore transient audio playback errors
-      }
-    }
-
-    // Immediately preview ringtone volume from Settings
-    function testRingtone() {
-      unlockAudio();
-      playRingBurst(true);
-      if ('vibrate' in navigator) {
-        try {
-          navigator.vibrate([200, 100, 200]);
-        } catch (err) {}
-      }
-      showToast('Playing test ringtone...');
-    }
-
-    // Preview intro.m4a from Settings using the current Audio Folder/Prefix value
-    function testIntroAudio() {
-      unlockAudio();
-      state.audioPrefix = document.getElementById('input-audio-prefix').value.trim();
-      playM4aClip('intro.m4a', false);
-    }
-
-    function triggerVibration() {
-      if (!state.vibrateEnabled || !('vibrate' in navigator)) return;
-      try {
-        navigator.vibrate([450, 250, 450]);
-      } catch (err) {
-        // Ignore if vibration is unsupported or blocked
-      }
-    }
-
-    function startRinging() {
-      stopRinging();
-      playRingBurst();
-      triggerVibration();
-      state.ringIntervalId = setInterval(() => {
-        playRingBurst();
-        triggerVibration();
-      }, 1500);
-    }
-
-    function stopRinging() {
-      clearInterval(state.ringIntervalId);
-      state.ringIntervalId = null;
-      if ('vibrate' in navigator) {
-        try {
-          navigator.vibrate(0);
-        } catch (err) {}
-      }
-    }
-
-    // Save preferences, close modal, and arm the hidden countdown
     function saveAndArm() {
-      const nameVal = document.getElementById('input-name').value.trim();
-      const subVal = document.getElementById('input-sub').value.trim();
-      const delayVal = parseInt(document.getElementById('input-delay').value, 10);
-
-      state.name = nameVal || 'राहुल शर्मा';
-      state.sub = subVal || 'Mobile';
-      state.delay = isNaN(delayVal) ? 5 : Math.max(1, Math.min(300, delayVal));
-      state.audioPrefix = document.getElementById('input-audio-prefix').value.trim();
-      state.soundEnabled = document.getElementById('toggle-sound').checked;
-      state.vibrateEnabled = document.getElementById('toggle-vibrate').checked;
-
+      cfg.name = (document.getElementById('cfg-name').value || 'राहुल शर्मा').trim();
+      cfg.sub = (document.getElementById('cfg-sub').value || 'Mobile').trim();
+      cfg.delay = Math.max(1, Math.min(120, Number(document.getElementById('cfg-delay').value) || 5));
+      cfg.folder = document.getElementById('cfg-folder').value.trim();
+      cfg.showGrid = document.getElementById('cfg-grid').checked;
+      cfg.ring = document.getElementById('cfg-ring').checked;
+      gridEl.classList.toggle('visible', cfg.showGrid);
       closeSettings();
       armTimer();
     }
 
-    // Tapping anywhere on the pure black stealth screen silently arms the timer
-    function handleStealthTap() {
-      if (state.armed) return;
+    function ensureAudio() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      }
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (_) {}
+    }
+
+    function armFromTap() {
+      if (armed) return;
       armTimer();
     }
 
     function armTimer() {
-      clearTimeout(state.timerId);
-      unlockAudio();
-      enterFullscreen();
+      clearTimeout(timerId);
+      ensureAudio();
       requestWakeLock();
-      state.armed = true;
-
-      state.timerId = setTimeout(() => {
-        showIncomingCall();
-      }, state.delay * 1000);
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+      armed = true;
+      setStatus(`Armed (${cfg.delay}s)`);
+      timerId = setTimeout(showIncoming, cfg.delay * 1000);
     }
 
-    // Format seconds as MM:SS for the active call timer
-    function formatDuration(totalSeconds) {
-      const mins = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
-      const secs = String(totalSeconds % 60).padStart(2, '0');
-      return `${mins}:${secs}`;
+    function playToneBurst() {
+      if (!cfg.ring || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      [0, 0.24].forEach((offset) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now + offset);
+        gain.gain.setValueAtTime(0.001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.45, now + offset + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.2);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.22);
+      });
     }
 
-    // Display the realistic Incoming Call screen
-    function showIncomingCall() {
-      state.armed = false;
-      document.getElementById('inc-name').textContent = state.name;
-      document.getElementById('inc-sub').textContent = `${state.sub} • Incoming call...`;
-
-      stealthOverlay.classList.add('hidden');
-      activeScreen.classList.add('hidden');
-      activeScreen.classList.remove('flex');
-
-      incomingScreen.classList.remove('hidden');
-      incomingScreen.classList.add('flex');
-
-      startRinging();
-    }
-
-    // Stop ringing and open the Active Call screen with live ticking timer
-    function acceptCall() {
+    function startRinging() {
       stopRinging();
-      unlockAudio();
-      incomingScreen.classList.add('hidden');
-      incomingScreen.classList.remove('flex');
-
-      document.getElementById('act-name').textContent = state.name;
-      state.elapsedSeconds = 0;
-      state.typedDigits = '';
-      dtmfDisplay.textContent = '';
-      document.getElementById('call-timer').textContent = '00:00';
-
-      hideKeypad();
-      activeScreen.classList.remove('hidden');
-      activeScreen.classList.add('flex');
-
-      clearInterval(state.durationIntervalId);
-      state.durationIntervalId = setInterval(() => {
-        state.elapsedSeconds += 1;
-        document.getElementById('call-timer').textContent = formatDuration(state.elapsedSeconds);
-      }, 1000);
-
-      // Automatically play intro.m4a upon answering
-      playM4aClip('intro.m4a', true);
+      playToneBurst();
+      ringTimer = setInterval(() => {
+        playToneBurst();
+        if (cfg.ring && 'vibrate' in navigator) {
+          try { navigator.vibrate([450, 250, 450]); } catch (_) {}
+        }
+      }, 1600);
     }
 
-    // Toggle the in-call 1-9, *, 0, # keypad overlay
-    function toggleKeypad() {
-      const isHidden = keypadOverlay.classList.contains('hidden');
-      const keypadBtn = document.getElementById('btn-keypad');
-      if (isHidden) {
-        controlsGrid.classList.add('hidden');
-        keypadOverlay.classList.remove('hidden');
-        keypadOverlay.classList.add('flex');
-        if (keypadBtn) keypadBtn.classList.add('toggled');
-      } else {
-        hideKeypad();
+    function stopRinging() {
+      clearInterval(ringTimer);
+      ringTimer = null;
+      if ('vibrate' in navigator) {
+        try { navigator.vibrate(0); } catch (_) {}
       }
     }
 
-    function hideKeypad() {
-      const keypadBtn = document.getElementById('btn-keypad');
-      keypadOverlay.classList.add('hidden');
-      keypadOverlay.classList.remove('flex');
-      controlsGrid.classList.remove('hidden');
-      if (keypadBtn) keypadBtn.classList.remove('toggled');
+    function getPrefix() {
+      return cfg.folder ? (cfg.folder.endsWith('/') ? cfg.folder : cfg.folder + '/') : '';
     }
 
-    // Handle digit press: play DTMF beep, stop active clip, and play <digit>.m4a
-    function pressDigit(digit) {
-      unlockAudio();
-      state.typedDigits = (state.typedDigits + digit).slice(-14);
-      dtmfDisplay.textContent = state.typedDigits;
-      playDtmfBeep(digit);
-      playM4aClip(`${digit}.m4a`, true);
+    function playSrcList(list, index = 0) {
+      if (index >= list.length) {
+        setStatus(`Missing: ${list[0]}`);
+        return;
+      }
+      const src = list[index];
+      player.pause();
+      player.currentTime = 0;
+      player.src = src;
+      player.play().then(() => {
+        setStatus(`Playing ${src}`);
+      }).catch(() => {
+        playSrcList(list, index + 1);
+      });
     }
 
-    // Toggle circular active-call controls between translucent dark and white
-    function toggleControl(buttonEl, label) {
-      buttonEl.classList.toggle('toggled');
-      const isOn = buttonEl.classList.contains('toggled');
-      showToast(`${label} ${isOn ? 'ON' : 'OFF'}`);
+    // Plays Intro.m4a first (case-sensitive safe), falls back to intro.m4a
+    function playIntro() {
+      const p = getPrefix();
+      playSrcList([`${p}Intro.m4a`, `${p}intro.m4a`]);
     }
 
-    // Reset all state and return cleanly to the black stealth standby screen
+    function playClip(key) {
+      const p = getPrefix();
+      playSrcList([`${p}${key}.m4a`]);
+    }
+
+    function showIncoming() {
+      armed = false;
+      document.getElementById('inc-name').textContent = cfg.name;
+      document.getElementById('inc-sub').textContent = `${cfg.sub} • Incoming call`;
+      document.getElementById('stealth').style.display = 'none';
+      document.getElementById('active-screen').classList.remove('active');
+      document.getElementById('incoming-screen').classList.add('active');
+      startRinging();
+    }
+
+    function acceptCall() {
+      stopRinging();
+      document.getElementById('incoming-screen').classList.remove('active');
+      document.getElementById('act-name').textContent = cfg.name;
+      elapsed = 0;
+      document.getElementById('call-timer').textContent = '00:00';
+      document.getElementById('active-screen').classList.add('active');
+      gridEl.classList.toggle('visible', cfg.showGrid);
+      gridEl.classList.add('active');
+
+      clearInterval(durationTimer);
+      durationTimer = setInterval(() => {
+        elapsed++;
+        const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+        const s = String(elapsed % 60).padStart(2, '0');
+        document.getElementById('call-timer').textContent = `${m}:${s}`;
+      }, 1000);
+
+      playIntro();
+    }
+
     function endCall(reason) {
       stopRinging();
-      stopCurrentClip();
-      clearInterval(state.durationIntervalId);
-      state.durationIntervalId = null;
-
-      hideKeypad();
-      state.typedDigits = '';
-      dtmfDisplay.textContent = '';
-
-      incomingScreen.classList.add('hidden');
-      incomingScreen.classList.remove('flex');
-
-      activeScreen.classList.add('hidden');
-      activeScreen.classList.remove('flex');
-
-      document.querySelectorAll('.ctrl-btn.toggled').forEach((btn) => {
-        btn.classList.remove('toggled');
-      });
-
-      stealthOverlay.classList.remove('hidden');
-      showToast(reason);
+      clearInterval(durationTimer);
+      player.pause();
+      gridEl.classList.remove('active');
+      document.getElementById('incoming-screen').classList.remove('active');
+      document.getElementById('active-screen').classList.remove('active');
+      document.getElementById('stealth').style.display = 'flex';
+      setStatus(reason);
     }
   </script>
 </body>
 </html>
-```
