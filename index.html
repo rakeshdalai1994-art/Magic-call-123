@@ -149,7 +149,7 @@
     </div>
     <div class="field">
       <label for="cfg-phone">Phone Number</label>
-      <input id="cfg-phone" type="tel" placeholder="e.g. +91 98765 43210" value="" />
+      <input id="cfg-phone" type="tel" placeholder="e.g. +91 98765 43210" value="+91 98765 43210" />
     </div>
     <div class="field">
       <label for="cfg-sub">Subtitle</label>
@@ -185,7 +185,7 @@
   <div id="incoming-screen" class="phone-bg">
     <div class="caller-header">
       <div class="caller-name" id="inc-name">राहुल शर्मा</div>
-      <div class="caller-phone" id="inc-phone"></div>
+      <div class="caller-phone" id="inc-phone">+91 98765 43210</div>
       <div class="call-sub" id="inc-sub">Mobile • Incoming call</div>
     </div>
     <div class="incoming-actions">
@@ -198,7 +198,7 @@
   <div id="active-screen" class="phone-bg">
     <div class="caller-header">
       <div class="caller-name" id="act-name">राहुल शर्मा</div>
-      <div class="caller-phone" id="act-phone"></div>
+      <div class="caller-phone" id="act-phone">+91 98765 43210</div>
       <div class="call-sub" id="call-timer">00:00</div>
     </div>
 
@@ -221,7 +221,19 @@
   </div>
 
   <script>
-    const cfg = { name: 'राहुल शर्मा', phone: '', sub: 'Mobile', delay: 5, folder: '', showGrid: false, ring: true };
+    const STORAGE_KEY = 'magic_call_cfg_v1';
+    const defaultCfg = { name: 'राहुल शर्मा', phone: '+91 98765 43210', sub: 'Mobile', delay: 5, folder: '', showGrid: false, ring: true };
+
+    function loadCfg() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        return Object.assign({}, defaultCfg, saved || {});
+      } catch (_) {
+        return Object.assign({}, defaultCfg);
+      }
+    }
+
+    const cfg = loadCfg();
     let timerId = null, ringTimer = null, durationTimer = null, elapsed = 0;
     let audioCtx = null, wakeLock = null, armed = false;
     const player = new Audio();
@@ -240,6 +252,25 @@
       gridEl.appendChild(cell);
     }
 
+    function applyCfgToUI() {
+      document.getElementById('cfg-name').value = cfg.name;
+      document.getElementById('cfg-phone').value = cfg.phone;
+      document.getElementById('cfg-sub').value = cfg.sub;
+      document.getElementById('cfg-delay').value = cfg.delay;
+      document.getElementById('cfg-folder').value = cfg.folder;
+      document.getElementById('cfg-grid').checked = cfg.showGrid;
+      document.getElementById('cfg-ring').checked = cfg.ring;
+      document.getElementById('inc-name').textContent = cfg.name;
+      document.getElementById('act-name').textContent = cfg.name;
+      document.getElementById('inc-phone').textContent = cfg.phone;
+      document.getElementById('act-phone').textContent = cfg.phone;
+      document.getElementById('inc-phone').style.display = cfg.phone ? 'block' : 'none';
+      document.getElementById('act-phone').style.display = cfg.phone ? 'block' : 'none';
+      gridEl.classList.toggle('visible', cfg.showGrid);
+    }
+
+    applyCfgToUI();
+
     function setStatus(msg) {
       const el = document.getElementById('status-bar');
       el.textContent = msg;
@@ -249,13 +280,7 @@
 
     function openSettings(e) {
       e.stopPropagation();
-      document.getElementById('cfg-name').value = cfg.name;
-      document.getElementById('cfg-phone').value = cfg.phone;
-      document.getElementById('cfg-sub').value = cfg.sub;
-      document.getElementById('cfg-delay').value = cfg.delay;
-      document.getElementById('cfg-folder').value = cfg.folder;
-      document.getElementById('cfg-grid').checked = cfg.showGrid;
-      document.getElementById('cfg-ring').checked = cfg.ring;
+      applyCfgToUI();
       document.getElementById('settings-panel').classList.add('open');
     }
 
@@ -264,14 +289,16 @@
     }
 
     function saveAndArm() {
-      cfg.name = (document.getElementById('cfg-name').value || 'राहुल शर्मा').trim();
+      const rawName = document.getElementById('cfg-name').value.trim();
+      cfg.name = rawName || defaultCfg.name;
       cfg.phone = document.getElementById('cfg-phone').value.trim();
       cfg.sub = (document.getElementById('cfg-sub').value || 'Mobile').trim();
       cfg.delay = Math.max(1, Math.min(120, Number(document.getElementById('cfg-delay').value) || 5));
       cfg.folder = document.getElementById('cfg-folder').value.trim();
       cfg.showGrid = document.getElementById('cfg-grid').checked;
       cfg.ring = document.getElementById('cfg-ring').checked;
-      gridEl.classList.toggle('visible', cfg.showGrid);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch (_) {}
+      applyCfgToUI();
       closeSettings();
       armTimer();
     }
@@ -383,10 +410,7 @@
 
     function showIncoming() {
       armed = false;
-      document.getElementById('inc-name').textContent = cfg.name;
-      const incPhone = document.getElementById('inc-phone');
-      incPhone.textContent = cfg.phone;
-      incPhone.style.display = cfg.phone ? 'block' : 'none';
+      applyCfgToUI();
       document.getElementById('inc-sub').textContent = `${cfg.sub} • Incoming call`;
       document.getElementById('stealth').style.display = 'none';
       document.getElementById('active-screen').classList.remove('active');
@@ -397,10 +421,7 @@
     function acceptCall() {
       stopRinging();
       document.getElementById('incoming-screen').classList.remove('active');
-      document.getElementById('act-name').textContent = cfg.name;
-      const actPhone = document.getElementById('act-phone');
-      actPhone.textContent = cfg.phone;
-      actPhone.style.display = cfg.phone ? 'block' : 'none';
+      applyCfgToUI();
       elapsed = 0;
       document.getElementById('call-timer').textContent = '00:00';
       document.getElementById('active-screen').classList.add('active');
